@@ -51,6 +51,10 @@ The CSV requires the columns below. Temperatures are in °C and heat-capacity fl
 
 Hot streams must cool (`supply_c > target_c`); cold streams must heat (`supply_c < target_c`). Heat-capacity flow rates must be positive.
 
+Stream labels must be unique after ignoring case and surrounding whitespace.
+Labels are preserved as entered, and internal spaces remain significant: `Hot Loop`
+and `HotLoop` are distinct labels, but `H1` and ` h1 ` are duplicates.
+
 ## Engineering method and assumptions
 
 For a selected minimum approach temperature, `ΔTmin`, hot-stream temperatures are shifted down by `ΔTmin / 2`, while cold-stream temperatures are shifted up by the same amount. Between each adjacent shifted-temperature boundary, the net interval heat is:
