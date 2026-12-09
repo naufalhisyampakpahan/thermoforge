@@ -46,6 +46,41 @@ class PinchAnalysisTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unique"):
             analyze_pinch(streams, 10)
 
+    def test_duplicate_names_ignore_surrounding_whitespace(self):
+        for hot_name, cold_name in (
+            ("H1", " h1 "),
+            (" H1 ", "h1"),
+            ("\tH1\n", "h1"),
+            ("H1", "\u2003h1\u00a0"),
+            (" Straße ", "STRASSE"),
+        ):
+            with self.subTest(hot_name=hot_name, cold_name=cold_name):
+                streams = [
+                    ProcessStream(hot_name, "hot", 80, 60, 2.0),
+                    ProcessStream(cold_name, "cold", 20, 40, 2.0),
+                ]
+                with self.assertRaisesRegex(ValueError, "unique"):
+                    analyze_pinch(streams, 10)
+
+    def test_internal_spaces_are_significant_in_names(self):
+        for cold_name in ("HotLoop", "Hot  Loop"):
+            with self.subTest(cold_name=cold_name):
+                streams = [
+                    ProcessStream("Hot Loop", "hot", 150, 50, 2.0),
+                    ProcessStream(cold_name, "cold", 20, 120, 2.0),
+                ]
+                self.assertEqual(analyze_pinch(streams, 10),
+                                 analyze_pinch(self.balanced_streams, 10))
+
+    def test_distinct_padded_labels_are_preserved(self):
+        streams = [
+            ProcessStream(" Hot ", "hot", 150, 50, 2.0),
+            ProcessStream(" Cold ", "cold", 20, 120, 2.0),
+        ]
+        self.assertEqual(analyze_pinch(streams, 10),
+                         analyze_pinch(self.balanced_streams, 10))
+        self.assertEqual([stream.name for stream in streams], [" Hot ", " Cold "])
+
 
 if __name__ == "__main__":
     unittest.main()

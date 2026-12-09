@@ -55,9 +55,10 @@ def _validate_streams(streams: Iterable[ProcessStream]) -> tuple[ProcessStream, 
         raise ValueError("At least one hot stream is required.")
     if not any(stream.kind is StreamKind.COLD for stream in result):
         raise ValueError("At least one cold stream is required.")
-    names = [stream.name.casefold() for stream in result]
+    # Normalize only the comparison key; keep the caller's display labels intact.
+    names = [stream.name.strip().casefold() for stream in result]
     if len(set(names)) != len(names):
-        raise ValueError("Stream names must be unique, ignoring case.")
+        raise ValueError("Stream names must be unique, ignoring case and surrounding whitespace.")
     return result
 
 
