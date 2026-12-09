@@ -58,12 +58,23 @@ def estimate_annual_utility_cost(
     cold_energy = result.cold_utility_kw * prices.operating_hours_per_year * KWH_TO_GJ
     hot_cost = hot_energy * prices.hot_per_gj
     cold_cost = cold_energy * prices.cold_per_gj
+    total_cost = hot_cost + cold_cost
+    # Finite inputs can still overflow during annualization or cost aggregation.
+    for name, value in (
+        ("Annual hot utility energy", hot_energy),
+        ("Annual cold utility energy", cold_energy),
+        ("Annual hot utility cost", hot_cost),
+        ("Annual cold utility cost", cold_cost),
+        ("Total annual utility cost", total_cost),
+    ):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite; reduce utility targets, hours, or prices.")
     return UtilityCost(
         hot_energy_gj_per_year=hot_energy,
         cold_energy_gj_per_year=cold_energy,
         hot_cost_per_year=hot_cost,
         cold_cost_per_year=cold_cost,
-        total_cost_per_year=hot_cost + cold_cost,
+        total_cost_per_year=total_cost,
         currency=prices.currency,
     )
 

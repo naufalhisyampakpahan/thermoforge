@@ -63,6 +63,10 @@ The heat cascade starts at zero. The hot-utility target is the amount required t
 
 The model assumes steady state, constant heat-capacity flow rates, no heat loss, and a single specified minimum approach temperature. Utility prices, operating hours, and currency are scenario inputs; they are not vendor quotes or a project cost estimate. Cost results represent utility operating cost only and exclude capital, maintenance, taxes, emissions, and utility-system constraints.
 
+Derived annual utility energies and costs must be finite. If a calculation overflows,
+the economics API raises `ValueError` and the CLI exits with a validation error without
+printing a report. JSON output also rejects non-finite numbers in other report fields.
+
 ## Project layout
 
 ```text

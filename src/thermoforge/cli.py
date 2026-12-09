@@ -91,7 +91,12 @@ def main(argv: list[str] | None = None) -> int:
         "warning": "Utility targeting only; not heat-exchanger-network synthesis or process design.",
     }
     if args.json:
-        print(json.dumps(report, indent=2))
+        try:
+            # Serialize completely before printing so invalid numbers emit no partial report.
+            output = json.dumps(report, indent=2, allow_nan=False)
+        except ValueError as error:
+            build_parser().error(f"Cannot write JSON report: {error}")
+        print(output)
     else:
         print("THERMOFORGE | PINCH UTILITY TARGETS")
         print(f"Streams: {report['stream_count']} | DTmin: {result.dt_min_c:.2f} deg C")
