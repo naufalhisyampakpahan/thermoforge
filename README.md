@@ -31,6 +31,17 @@ Launch the interactive dashboard:
 streamlit run streamlit_app.py
 ```
 
+The dashboard plots hot and cold utility targets in kW separately from annual
+utility cost (in the selected currency per year). The dotted reference line and
+diamond on the cost plot identify the current ΔTmin, including selections
+between or outside the regular 5–30 °C grid. Expand **Compare sensitivity
+values** for the underlying numbers. Changes to utility prices or operating
+hours update the cost plot without changing the heat cascade. The comparison
+excludes CAPEX and is not an economic optimum or network-design recommendation.
+The currency label does not convert prices: enter both prices in the same
+currency per GJ. Launch from the repository root to use the supplied Streamlit
+theme, which keeps the dashboard text and charts legible.
+
 Or run the test suite:
 
 ```console

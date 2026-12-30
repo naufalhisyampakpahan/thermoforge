@@ -1,0 +1,8 @@
+# Use Streamlit's native theme so text, charts, inputs and tables share a
+# readable palette. Users may still select a light theme in Settings.
+[theme]
+base = "dark"
+primaryColor = "#5de0d2"
+backgroundColor = "#101a22"
+secondaryBackgroundColor = "#172630"
+textColor = "#edf4f6"

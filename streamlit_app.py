@@ -1,5 +1,7 @@
 """Interactive Streamlit workbench for pinch targets and utility economics."""
 
+from html import escape
+import math
 from pathlib import Path
 
 import pandas as pd
@@ -23,24 +25,11 @@ def load_example_streams() -> None:
 
 
 st.set_page_config(page_title="ThermoForge | Pinch Analysis", page_icon="♨", layout="wide")
-st.markdown(
-    """
-    <style>
-    .stApp { background: #101a22; }
-    [data-testid="stMetric"] { background: #172630; border: 1px solid #2b3d48; padding: 14px; border-radius: 9px; }
-    [data-testid="stMetricLabel"] { color: #a7bac2; }
-    .scope-note { color: #9eb0b9; font-size: .92rem; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
 st.title("♨ ThermoForge")
 st.subheader("Pinch analysis & utility-cost screening")
-st.markdown(
-    '<p class="scope-note">Explore minimum utility targets for process streams with constant heat-capacity flow rates. '
-    "All outputs are screening estimates, not equipment or process-safety design.</p>",
-    unsafe_allow_html=True,
+st.caption(
+    "Explore minimum utility targets for process streams with constant heat-capacity flow rates. "
+    "All outputs are screening estimates, not equipment or process-safety design."
 )
 
 with st.sidebar:
@@ -53,7 +42,10 @@ with st.sidebar:
     hot_price = st.number_input("Hot utility price / GJ", min_value=0.0, value=8.0, step=0.5)
     cold_price = st.number_input("Cold utility price / GJ", min_value=0.0, value=1.5, step=0.25)
     hours = st.number_input("Operating hours / year", min_value=0.0, max_value=8784.0, value=8000.0, step=100.0)
-    st.caption("User-entered scenario assumptions. Costs exclude capital, maintenance and fixed charges.")
+    st.caption(
+        "Enter both prices in the selected currency; the label does not perform exchange-rate "
+        "conversion. Costs exclude capital, maintenance and fixed charges."
+    )
     st.divider()
     st.button("Load example stream set", on_click=load_example_streams, use_container_width=True)
 
@@ -101,11 +93,23 @@ try:
     prices = UtilityPrices(hot_price, cold_price, hours, currency.strip().upper())
     cost = estimate_annual_utility_cost(result, prices)
 
+    # One dataset drives both utility and cost displays. A selected approach
+    # may be outside or between the regular grid points.
+    candidates = sorted({5.0, 10.0, 15.0, 20.0, 25.0, 30.0, float(dt_min)})
+    sensitivity_rows = sensitivity_by_dt_min(streams, candidates, prices)
+    if not all(math.isfinite(value) for row in sensitivity_rows for value in row.values()):
+        raise ValueError(
+            "Selected or sensitivity results exceed the finite numeric range; check streams and prices."
+        )
+    sensitivity = pd.DataFrame(sensitivity_rows)
+
     st.markdown("### Utility targets")
-    kpis = st.columns(4)
+    kpis = st.columns([1, 1, 1.5, 1])
     kpis[0].metric("Minimum hot utility", f"{result.hot_utility_kw:,.1f} kW")
     kpis[1].metric("Minimum cold utility", f"{result.cold_utility_kw:,.1f} kW")
-    kpis[2].metric("Annual utility cost", f"{cost.currency} {cost.total_cost_per_year:,.0f}")
+    kpis[2].metric(
+        f"Annual utility cost ({cost.currency}/year)", f"{cost.total_cost_per_year:,.2f}"
+    )
     kpis[3].metric("Pinch boundaries", str(len(result.pinch_points)))
 
     if result.pinch_points:
@@ -154,20 +158,14 @@ try:
             xaxis_title="Cumulative heat (kW)",
             yaxis_title="Shifted temperature (°C)",
             legend={"orientation": "h", "y": 1.12},
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="#101a22",
+            plot_bgcolor="#101a22",
         )
-        st.plotly_chart(figure, use_container_width=True)
+        st.plotly_chart(figure, use_container_width=True, theme=None)
         st.caption("The hot-utility target lifts the raw cascade to its non-negative adjusted profile.")
 
     with right:
         st.markdown("### ΔTmin sensitivity")
-        candidates = [float(value) for value in range(5, 31, 5)]
-        if all(abs(candidate - dt_min) > 1e-9 for candidate in candidates):
-            candidates.append(float(dt_min))
-        sensitivity = pd.DataFrame(
-            sensitivity_by_dt_min(streams, sorted(candidates), prices)
-        )
         sensitivity_figure = go.Figure()
         sensitivity_figure.add_trace(
             go.Scatter(
@@ -194,10 +192,64 @@ try:
             xaxis_title="Minimum approach temperature (°C)",
             yaxis_title="Utility target (kW)",
             legend={"orientation": "h", "y": 1.12},
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="#101a22",
+            plot_bgcolor="#101a22",
         )
-        st.plotly_chart(sensitivity_figure, use_container_width=True)
+        sensitivity_figure.add_vline(x=dt_min, line_dash="dot", line_color="#81949d")
+        st.plotly_chart(sensitivity_figure, use_container_width=True, theme=None)
+
+    st.markdown("### Annual utility cost sensitivity")
+    currency_label = escape(cost.currency)
+    cost_figure = go.Figure(
+        go.Scatter(
+            x=sensitivity["dt_min_c"].tolist(),
+            y=sensitivity["annual_utility_cost"].tolist(),
+            mode="lines+markers",
+            name=f"Utility cost ({currency_label}/year)",
+            line={"color": "#5de0d2", "width": 2},
+            marker={
+                "size": [12 if candidate == dt_min else 7 for candidate in candidates],
+                "symbol": [
+                    "diamond" if candidate == dt_min else "circle" for candidate in candidates
+                ],
+            },
+            hovertemplate=f"ΔTmin %{{x:.1f}} °C<br>{currency_label} %{{y:,.2f}} / year<extra></extra>",
+        )
+    )
+    cost_figure.add_vline(x=dt_min, line_dash="dot", line_color="#81949d")
+    cost_figure.update_layout(
+        template="plotly_dark",
+        height=300,
+        margin={"l": 10, "r": 10, "t": 20, "b": 10},
+        xaxis_title="Minimum approach temperature (°C)",
+        yaxis_title=f"Annual utility cost ({currency_label}/year)",
+        paper_bgcolor="#101a22",
+        plot_bgcolor="#101a22",
+    )
+    st.plotly_chart(cost_figure, use_container_width=True, theme=None)
+    st.caption(
+        "The diamond and dotted line mark the selected ΔTmin. Costs include variable "
+        "hot and cold utility only, not capital (CAPEX), maintenance or fixed charges. "
+        "The lowest utility cost is not necessarily the best exchanger-network design."
+    )
+    with st.expander("Compare sensitivity values"):
+        comparison = sensitivity.rename(columns={
+            "dt_min_c": "ΔTmin (°C)",
+            "hot_utility_kw": "Hot utility (kW)",
+            "cold_utility_kw": "Cold utility (kW)",
+            "annual_utility_cost": f"Utility cost ({cost.currency}/year)",
+        })
+        comparison.insert(
+            0, "Selected", ["Yes" if candidate == dt_min else "" for candidate in candidates]
+        )
+        st.dataframe(
+            comparison,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                f"Utility cost ({cost.currency}/year)": st.column_config.NumberColumn(format="%.2f")
+            },
+        )
 
     with st.expander("Inspect interval heat cascade"):
         interval_table = pd.DataFrame(
